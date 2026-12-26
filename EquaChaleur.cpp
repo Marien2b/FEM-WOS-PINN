@@ -3,8 +3,10 @@
 #include <cmath>
 #include <algorithm>
 #include <string>
+#include <array>
 
-// On résout le problème de la chaleur dans un carré unité avec des conditions aux limites de Dirichlet avec FEM.
+// On résout l'équation de la chaleur dans un carré unité avec des conditions aux limites de Dirichlet avec FEM.
+// On essaye d'adopter une architecture de code qui pourrait être réutilisée pour d'autres équations aux dérivées partielles.
 
 struct Nodes{
     double x;
@@ -12,13 +14,11 @@ struct Nodes{
     bool isBoundary;
     double value;
 };
-
 struct Triangle{
     int node1;
     int node2;
     int node3;
 };
-
 struct maillage{
     std::vector<Nodes> nodes;
     std::vector<Triangle> triangles;
@@ -68,14 +68,47 @@ int main(){
     
     maillage mesh = creer_maillage(Nx, Ny);
     std::cout << "Maillage cree avec " << mesh.nodes.size() << " noeuds et " << mesh.triangles.size() << " triangles." << std::endl;
+    double K_global[Nx][Ny] = {}; // Matrice globale
     
+
     for (int t = 0; t < mesh.triangles.size(); t++){
         Triangle tri = mesh.triangles[t];
         const auto& [n1, n2, n3] = tri;
+        double det = (mesh.nodes[n2].x - mesh.nodes[n1].x) * (mesh.nodes[n3].y - mesh.nodes[n1].y) - (mesh.nodes[n3].x - mesh.nodes[n1].x) * (mesh.nodes[n2].y - mesh.nodes[n1].y);
+        double area = std::abs(det) / 2.0;
+        std::vector<double> grad1 = {
+            (1 / det) * (mesh.nodes[n2].y - mesh.nodes[n3].y),
+            (1 / det) * (mesh.nodes[n3].x - mesh.nodes[n2].x)
+        };
+        std::vector<double> grad2 = {
+            (1 / det) * (mesh.nodes[n3].y - mesh.nodes[n1].y),
+            (1 / det) * (mesh.nodes[n1].x - mesh.nodes[n3].x)
+        };
+        std::vector<double> grad3 = {
+            (1 / det) * (mesh.nodes[n1].y - mesh.nodes[n2].y),
+            (1 / det) * (mesh.nodes[n2].x - mesh.nodes[n1].x)
+        };
+        std::vector<std::vector<double>> grads = {
+            grad1, grad2, grad3
+        };
+
+    
+        for (int a = 0; a < 3; ++a) {
+            for (int b = 0; b < 3; ++b) {
+                double K_loc = area * (
+                grads[a][0] * grads[b][0] +
+                grads[a][1] * grads[b][1]
+                );
+                
+                
+            }
+        }
+
+
+
 
     }
-
-    return 0;
+return 0;
 }
 
 
