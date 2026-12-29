@@ -4,6 +4,10 @@
 #include <algorithm>
 #include <string>
 #include <array>
+#include <Eigen/Dense>
+
+// pour compiler : g++ EquaChaleur.cpp -I./eigen-5.0.1/eigen-5.0.1 -O2 -o fem.exe
+
 
 // On résout l'équation de la chaleur dans un carré unité avec des conditions aux limites de Dirichlet avec FEM.
 // On essaye d'adopter une architecture de code qui pourrait être réutilisée pour d'autres équations aux dérivées partielles.
@@ -68,7 +72,11 @@ int main(){
     
     maillage mesh = creer_maillage(Nx, Ny);
     std::cout << "Maillage cree avec " << mesh.nodes.size() << " noeuds et " << mesh.triangles.size() << " triangles." << std::endl;
-    double K_global[Nx][Ny] = {}; // Matrice globale
+    int N = Nx * Ny;
+    std::vector<std::vector<double>> K_global(
+        N, std::vector<double>(N, 0.0)
+        );
+    std::vector<double> F_global(N, 0.0);
     
 
     for (int t = 0; t < mesh.triangles.size(); t++){
@@ -91,6 +99,7 @@ int main(){
         std::vector<std::vector<double>> grads = {
             grad1, grad2, grad3
         };
+        int node[3] = {n1, n2, n3};
 
     
         for (int a = 0; a < 3; ++a) {
@@ -98,16 +107,53 @@ int main(){
                 double K_loc = area * (
                 grads[a][0] * grads[b][0] +
                 grads[a][1] * grads[b][1]
-                );
-                
-                
+                ); // grad[a][0] = phi_a_x, grad[a][1] = phi_a_y grad[b][0] = phi_b_x, grad[b][1] = phi_b_y
+                K_global[node[a]][node[b]] += K_loc;
             }
         }
-
-
-
-
     }
+
+    for (int i = 0; i < N; ++i) {
+        if (mesh.nodes[i].isBoundary) {
+            K_global[i][i] = 1.0;
+            for (int j = 0; j < N; ++j) {
+                if (j != i) {
+                    K_global[i][j] = 0.0;
+                }
+            } 
+            double x = mesh.nodes[i].x;
+            double y = mesh.nodes[i].y;
+            F_global[i] = x * x - y * y; // Exemple de condition aux limites Dirichlet : u(x,y) = x^2 - y^2 sur le bord
+
+        }
+    }
+    std::cout << "Matrice globale K:" << std::endl;
+    for (int i = 0; i < N; ++i) {
+        for (int j = 0; j < N; ++j) {
+            std::cout << K_global[i][j] << " ";
+        }
+        std::cout << std::endl;
+    }
+
+    Eigen::MatrixXd K_eigen(N, N);
+    Eigen::VectorXd F_eigen(N); 
+
+    for (int i = 0; i < N; i++) {
+        F_eigen(i) = F_global[i];
+        for (int j = 0; j < N; j++) {
+            K_eigen(i, j) = K_global[i][j];
+        }
+    }
+    Eigen::VectorXd U = K_eigen.partialPivLu().solve(F_eigen);
+    std::cout << "Solution U:" << std::endl;
+    for (int i = 0; i < N; i++) {
+        std::cout << U(i) << " ";
+    }
+    std::cout << std::endl;
+
+    for (int i = 0; i < N; ++i) {
+    mesh.nodes[i].value = U(i);
+}
 return 0;
 }
 
